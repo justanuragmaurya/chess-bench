@@ -29,8 +29,12 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
 1. **Baseline: done.** ashLM-base, mini set, run on the Mac: 0/40 legal with no examples (31 of 40 answers copy the
    `<uci>` placeholder). With four solved examples: 4/40 legal, but all 40 answers are `f7f5`, copied from an example.
    (Qwen3-0.6B before the switch: 0/40 direct, 0/40 thinking, 31/40 with legal moves listed but no better than random.)
-2. **Data.** Lichess evaluations (CC0, 418.7M positions, 22.6 GB; download only a slice). Convert castling from
-   Chess960 form (e1h1 -> e1g1), remove benchmark positions with `chessbench filter`, set aside a validation set.
+2. **Data: done for the small runs.** First 134 MB of the Lichess evaluations (CC0): 1,372,840 training and 13,901 validation
+   positions, all with legal moves. No benchmark position, mirror image, or later position from a benchmark game is in
+   either set. Mix: 29% with 29+ pieces, 31% with 21-28, 19% with 11-20, 21% with 10 or fewer.
+   Stored moves give away 0.35% win probability on average against a fresh Stockfish search (160 checked).
+   *Still needed:* about 400 MB more for the 5M run (step 4). Only 37% of positions have other moves scored, so RL (step 5)
+   needs its own Stockfish scores for every legal move.
 3. **Small supervised runs.** First adapt ashLM's code: chess data loader, one GPU instead of 8. Then 100k, then 1M positions. Plot benchmark skill and legal-move rate against data size.
    *Decision: scale up only if the curve is still climbing.*
 4. **Large supervised run.** About 5M positions on Modal (more if the speed test allows). Continue until at least 90% legal on unseen positions
@@ -72,6 +76,7 @@ Prices from modal.com/pricing, 28 Dec 2026. "All-in" adds 4 CPU cores and 16 GiB
 
 - ashLM's pretraining ran at about 85,000 tokens/s per H200. If one H100 gets close and a position takes ~75 tokens,
   1M positions costs about $1.20 and 5M about $6. **Not measured for chess training**; the speed test replaces it.
+- Expected total: about $15-19. Modal credit on 29 Dec 2026: $27.48.
 - Baseline and data preparation run on the Mac for free.
 - Modal can interrupt GPU jobs, and one call runs at most 24 hours: save checkpoints often and resume from them.
 - Do not pin a region (1.15-1.75x price). Give every job a time limit so a stuck run cannot spend the budget.

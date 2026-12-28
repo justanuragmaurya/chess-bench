@@ -52,3 +52,12 @@ ashLM runs on its own code, so a small server connects it. Base models only cont
 CHESSBENCH_BASE_URL=http://127.0.0.1:8123/v1 CHESSBENCH_MAX_TOKENS=10 uv run python -m chessbench run --model local:0shot --label ashlm-base-0shot --set mini --concurrency 1
 ```
 `local:4shot` adds four solved positions from `data/examples_prompts.json` (made by `tools/make_examples.py`; never benchmark positions).
+
+## Training data
+`training/data.py` turns a slice of the [Lichess evaluations](https://database.lichess.org/#evals) (CC0) into `data/train.jsonl`
+and `data/val.jsonl`, leaving out everything related to the benchmark. Lichess refuses parallel downloads, so use one connection.
+```bash
+curl -r 0-134217727 https://database.lichess.org/lichess_db_eval.jsonl.zst -o data/raw/lichess_db_eval.part.zst
+uv run python -m training.data data/raw/lichess_db_eval.part.zst   # 25s
+uv run python -m training.check_data                               # about a minute
+```
