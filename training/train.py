@@ -4,6 +4,7 @@ Differences from ashLM's own fine-tuning: every row is one position (nothing pac
 move is graded. The output head runs only on the 6 answer slots, which saves memory and time.
 """
 import json, math, os, time
+from itertools import islice
 import numpy as np
 import torch
 import torch.nn as nn
@@ -78,11 +79,30 @@ def answer(net, x, device, size=512):
     return out
 
 
+def batches(n, size, seed):
+    """Endless batches of row numbers: every row once per pass. The same seed always gives the same order."""
+    rng, order = np.random.default_rng(seed), np.empty(0, np.int64)
+    while True:
+        if len(order) < size:
+            order = np.concatenate([order, rng.permutation(n)])
+        yield order[:size]
+        order = order[size:]
+
+
+def save_checkpoint(path, **state):
+    """Write under a temporary name first, so an interruption never leaves half a checkpoint."""
+    torch.save(state, path + ".tmp")
+    os.replace(path + ".tmp", path)
+
+
 def train(model, data, device, positions, epochs=1.0, batch_size=512, lr_frac=0.8, warmup=0.02, decay=0.5,
-          eval_every=0, val_n=4096, max_minutes=60.0, micro=0, compile=True, max_steps=0, seed=0, log=print):
+          eval_every=0, val_n=4096, max_minutes=60.0, micro=0, compile=True, max_steps=0, seed=0, ckpt=None,
+          save_every=0, on_save=lambda: None, log=print):
     """One run. Returns (history, seconds per step). The model is changed in place.
 
-    micro: positions per forward pass. A step adds up batch_size / micro of them: same update, less memory."""
+    micro: positions per forward pass. A step adds up batch_size / micro of them: same update, less memory.
+    ckpt: file to save progress in every save_every steps. If it exists, training continues from it, and
+    max_minutes still counts the time already used."""
     micro = micro or batch_size
     assert batch_size % micro == 0
     x, y, vx, vy = data["train_x"][:positions], data["train_y"][:positions], data["val_x"][:val_n], data["val_y"][:val_n]
@@ -94,16 +114,31 @@ def train(model, data, device, positions, epochs=1.0, batch_size=512, lr_frac=0.
     net = torch.compile(raw, dynamic=False) if compile else raw
     steps = int(epochs * len(x)) // batch_size
     stop = min(steps, max_steps or steps)
-    rng, order, history, times = np.random.default_rng(seed), np.empty(0, np.int64), [], []
+    history, times, start, used, smooth = [], [], 0, 0.0, None
+    settings = dict(positions=len(x), steps=steps, batch_size=batch_size, lr_frac=lr_frac, warmup=warmup, decay=decay, seed=seed)
+    if ckpt and os.path.exists(ckpt):
+        c = torch.load(ckpt, map_location=device, mmap=True)
+        assert c["settings"] == settings, f"checkpoint is from a different run: {c['settings']} vs {settings}"
+        model.load_state_dict(c["model"])
+        opt.load_state_dict(c["opt"])
+        history, start, used, smooth = c["history"], c["step"], c["used"], c["smooth"]
+        del c
+        log(f"resumed at step {start} after {used / 60:.1f} minutes of training")
+    order = islice(batches(len(x), batch_size, seed), start, None)
     log(f"{len(x):,} positions x {epochs} = {steps} steps of {batch_size}, learning-rate scale {scale:.3f}")
-    t0, smooth = time.time(), None
-    for step in range(stop):
+    t0 = time.time() - used
+    step = start - 1
+    for step in range(start, stop):
+        if ckpt and save_every and step % save_every == 0 and step > start:
+            t = time.time()
+            save_checkpoint(ckpt, model=model.state_dict(), opt=opt.state_dict(), settings=settings, history=history,
+                            step=step, used=t - t0, smooth=smooth)
+            on_save()
+            log(f"saved progress at step {step} in {time.time() - t:.0f}s")
         if eval_every and step % eval_every == 0:
             history.append(dict(step=step, seen=step * batch_size, **validate(raw, vx, vy, micro, device)))
             log(json.dumps(history[-1]))
-        if len(order) < batch_size:
-            order = np.concatenate([order, rng.permutation(len(x))])
-        idx, order = order[:batch_size], order[batch_size:]
+        idx = next(order)
         t = time.time()
         p = step / steps
         lrm = min(1.0, (step + 1) / max(1, warmup * steps), (1 - p) / decay)

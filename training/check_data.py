@@ -23,22 +23,32 @@ def kind(fen):
 
 
 def main():
-    keys, held, exact = {}, benchmark_keys(), {fast_key(p["fen"]) for p in load_positions()}
+    keys, held, exact = {}, {hash(k) for k in benchmark_keys()}, {hash(fast_key(p["fen"])) for p in load_positions()}
     for name in ("train", "val"):
-        rows = [json.loads(l) for l in open(ROOT / f"data/{name}.jsonl")]
-        keys[name] = {fast_key(r["fen"]) for r in rows}
-        n, mix = len(rows), Counter(kind(r["fen"]) for r in rows)
+        n, white, scored, mix, ks, picked, rng = 0, 0, 0, Counter(), set(), [], random.Random(1)
+        for line in open(ROOT / f"data/{name}.jsonl"):   # one at a time, to stay small in memory
+            r = json.loads(line)
+            n += 1
+            ks.add(hash(fast_key(r["fen"])))
+            mix[kind(r["fen"])] += 1
+            white += " w " in r["fen"]
+            scored += bool(r["alts"])
+            if len(picked) < 20_000:
+                picked.append(r)
+            elif (j := rng.randrange(n)) < 20_000:
+                picked[j] = r
+        keys[name] = ks
         print(f"{name}: {n:,} positions, {n - len(keys[name]):,} mirror-image repeats, "
-              f"White to move {sum(' w ' in r['fen'] for r in rows) / n:.0%}, "
-              f"with other moves scored {sum(bool(r['alts']) for r in rows) / n:.0%}")
+              f"White to move {white / n:.0%}, "
+              f"with other moves scored {scored / n:.0%}")
         print("   " + ", ".join(f"{k} {v / n:.0%}" for k, v in sorted(mix.items())))
-        for r in random.Random(1).sample(rows, min(n, 20_000)):
+        for r in picked:
             assert chess.Move.from_uci(r["move"]) in chess.Board(r["fen"]).legal_moves, r
         print(f"   benchmark positions: {len(keys[name] & exact)}, from benchmark games: {len(keys[name] & held)}; "
               "20,000 sampled moves all legal" if n >= 20_000 else
               f"   benchmark positions: {len(keys[name] & exact)}, from benchmark games: {len(keys[name] & held)}; all moves legal")
     print(f"positions in both train and val: {len(keys['train'] & keys['val'])}")
-    sample = random.Random(2).sample(rows, 160)
+    sample = random.Random(2).sample(picked, 160)
     with ProcessPoolExecutor(10, initializer=generate._init) as ex:
         ls = sorted(ex.map(loss, sample))
     print(f"stored move vs fresh Stockfish ({len(ls)} positions): gives away {100 * sum(ls) / len(ls):.2f}% on average, "

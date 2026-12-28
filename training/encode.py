@@ -1,6 +1,6 @@
 """Positions and moves as ashLM tokens, in two board formats. Run once per format (free, on the Mac):
 
-    PYTHONPATH=.:<ashLM repo> <ashLM repo>/.venv/bin/python -m training.encode squares <folder with tokenizer.tiktoken>
+    PYTHONPATH=.:<ashLM repo> <ashLM repo>/.venv/bin/python -m training.encode fen <folder with tokenizer.tiktoken> [max positions]
 
 A row is a fixed-length prompt, then the answer:
     prompt  [bos] board, side to move, castling, en passant [assistant_start]     (padded on the left with bos)
@@ -12,6 +12,7 @@ Formats:
     fen      the FEN text as the tokenizer happens to cut it, without move counters.
 """
 import json, sys
+from itertools import islice
 from pathlib import Path
 import numpy as np
 
@@ -64,16 +65,20 @@ def main():
     enc = Encoder(Tokenizer.load(sys.argv[2]), fmt)
     out = {}
     for name in ("train", "val"):
-        rows = [json.loads(l) for l in open(ROOT / f"data/{name}.jsonl")]
-        if fmt == "fen":   # a few odd positions can be cut into more tokens than fit
-            keep = [r for r in rows if len(enc.tok.encode(" ".join(r["fen"].split()[:4]))) <= enc.length - 2]
-            print(f"{name}: {len(rows) - len(keep)} too long, dropped")
-            rows = keep
-        out[name + "_x"] = np.array([enc.prompt(r["fen"]) for r in rows], dtype=np.uint16)
-        out[name + "_y"] = np.array([enc.answer(r["move"]) for r in rows], dtype=np.int32)
-        print(name, out[name + "_x"].shape)
+        path = ROOT / f"data/{name}.jsonl"
+        n = sum(1 for _ in open(path))
+        if name == "train" and len(sys.argv) > 3:
+            n = min(n, int(sys.argv[3]))
+        x, y, kept = np.empty((n, enc.length), np.uint16), np.empty((n, ANSWER), np.int32), []
+        for i, line in enumerate(islice(open(path), n)):    # row by row: millions of positions do not fit as Python lists
+            r = json.loads(line)
+            x[i], y[i] = enc.prompt(r["fen"]), enc.answer(r["move"])
+            if name == "val":
+                kept.append([r["fen"], r["move"]])
+        out[name + "_x"], out[name + "_y"] = x, y
+        print(name, x.shape)
         if name == "val":
-            (ROOT / f"data/val_{fmt}.json").write_text(json.dumps([[r["fen"], r["move"]] for r in rows]))
+            (ROOT / f"data/val_{fmt}.json").write_text(json.dumps(kept))
     bench = [json.loads(l)["fen"] for l in open(ROOT / "data/positions.jsonl")]
     out["bench_x"] = np.array([enc.prompt(f) for f in bench], dtype=np.uint16)
     np.savez_compressed(ROOT / f"data/{fmt}.npz", **out)

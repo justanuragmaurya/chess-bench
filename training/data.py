@@ -1,6 +1,9 @@
 """Turn a slice of the Lichess evaluations file into training and validation positions.
 
-    python -m training.data data/raw/lichess_db_eval.part.zst
+    python -m training.data data/raw/lichess_db_eval.part.zst [--keep-val]
+
+--keep-val leaves data/val.jsonl as it is, so runs on more data are still measured on the same positions. New
+positions that belong to validation are then left out of both files.
 
 Writes data/train.jsonl and data/val.jsonl, one position per line:
     fen    the position (Lichess leaves out the move counters, so they are always "0 1")
@@ -127,7 +130,14 @@ def main():
                 dropped += d
                 for is_val, rec in out:
                     (val if is_val else train).append(rec)
-    for name, rows in (("train", train), ("val", val)):
+    todo = [("train", train), ("val", val)]
+    if "--keep-val" in sys.argv:
+        old = {json.loads(l)["fen"] for l in open(ROOT / "data/val.jsonl")}
+        missing = len(old - {json.loads(l)["fen"] for l in val})
+        assert not missing, f"{missing} old validation positions are not in the new validation share"
+        todo.pop()
+        print(f"val: kept the existing {len(old):,}; {len(val) - len(old):,} new ones left out of training")
+    for name, rows in todo:
         random.Random(0).shuffle(rows)   # so "the first 100k" is a fair sample
         (ROOT / f"data/{name}.jsonl").write_text("\n".join(rows) + "\n")
         print(f"{name}: {len(rows):,}")

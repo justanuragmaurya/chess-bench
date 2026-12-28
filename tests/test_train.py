@@ -56,6 +56,24 @@ def test_learns_and_answers():
     assert [e.decode(r) for r in answer(AnswerModel(m), x, "cpu")] == moves
 
 
+def test_resume_gives_the_same_model(tmp_path):
+    rng = np.random.default_rng(0)
+    d = dict(train_x=rng.integers(0, 30000, (40, 20)).astype(np.uint16), train_y=rng.integers(0, 30000, (40, ANSWER)).astype(np.int32))
+    d.update(val_x=d["train_x"][:4], val_y=d["train_y"][:4])
+    kw = dict(epochs=2, batch_size=4, compile=False, eval_every=5)
+    a, b, ck, logs = tiny(), tiny(), str(tmp_path / "c.pt"), []
+    ha, _ = train(a, d, "cpu", 40, log=logs.append, **kw)
+    train(b, d, "cpu", 40, ckpt=ck, save_every=6, max_steps=15, log=logs.append, **kw)     # "crashes" at 15, saved at 12
+    fresh = tiny()
+    hb, _ = train(fresh, d, "cpu", 40, ckpt=ck, save_every=6, log=logs.append, **kw)
+    assert any("resumed at step 12" in str(l) for l in logs)
+    for p, q in zip(a.parameters(), fresh.parameters()):
+        assert torch.equal(p, q)
+    assert [h["step"] for h in ha] == [h["step"] for h in hb] and ha[-1]["val_loss"] == hb[-1]["val_loss"]
+    with pytest.raises(AssertionError):      # settings changed: refuse to mix two runs
+        train(tiny(), d, "cpu", 40, ckpt=ck, log=logs.append, **{**kw, "lr_frac": 0.1})
+
+
 def test_small_pieces_give_the_same_update():
     rng = np.random.default_rng(0)
     d = dict(train_x=rng.integers(0, 30000, (8, 20)).astype(np.uint16), train_y=rng.integers(0, 30000, (8, ANSWER)).astype(np.int32))

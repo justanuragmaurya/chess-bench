@@ -75,25 +75,39 @@ def speed_l40s(batches, micro):
     return _speed("L40S", batches, micro)
 
 
-def _train(gpu, fmt, label, save, **kw):
+def _owner(label):
+    """Which call wrote the checkpoint. If Modal moves a job to another machine, the same call starts again and
+    may simply continue; a different call must ask for it."""
+    p = Path(f"/vol/{label}.owner")
+    return p.read_text() if p.exists() else None
+
+
+def _train(gpu, fmt, label, save, resume=False, **kw):
     import torch
     from training.train import AnswerModel, answer, train
     t0 = time.time()
     model, data, enc = load(fmt)
-    history, sec = train(model, data, "cuda", **kw)
+    ckpt = f"/vol/{label}.ckpt"
+    if os.path.exists(ckpt) and not resume and modal.current_function_call_id() != _owner(label):
+        raise RuntimeError(f"{ckpt} exists: pass --resume to continue it, or use another label")
+    Path(f"/vol/{label}.owner").write_text(modal.current_function_call_id())
+    volume.commit()
+    history, sec = train(model, data, "cuda", ckpt=ckpt, on_save=volume.commit, **kw)
     net = AnswerModel(model)
     result = dict(label=label, fmt=fmt, gpu=gpu, args=kw, history=history, seconds_per_step=sec,
                   val=[enc.decode(r) for r in answer(net, data["val_x"][:2000], "cuda")],
                   bench=[enc.decode(r) for r in answer(net, data["bench_x"], "cuda")])
     if save:
         torch.save({k: v.cpu() for k, v in model.state_dict().items()}, f"/vol/{label}.pt")
+    for end in ("ckpt", "owner"):      # finished: the progress file (about 12 GB) is no longer needed
+        Path(f"/vol/{label}.{end}").unlink(missing_ok=True)
     result["job_usd"] = round(PRICE[gpu] / 3600 * (time.time() - t0), 3)
     Path(f"/vol/{label}.json").write_text(json.dumps(result))
     volume.commit()
     return result
 
 
-@app.function(gpu="H100", timeout=45 * 60, **common)
+@app.function(gpu="H100", timeout=120 * 60, **common)
 def train_h100(**kw):
     return _train("H100", **kw)
 
@@ -127,10 +141,12 @@ def speed(batches: str = "512,1024", micro: int = 256, gpus: str = "h100,a100,l4
 
 @app.local_entrypoint()
 def train(fmt: str, positions: int, label: str, epochs: float = 1.0, batch_size: int = 512, lr_frac: float = 0.8,
-          eval_every: int = 0, max_minutes: float = 30.0, micro: int = 256, gpu: str = "h100", save: bool = False):
+          eval_every: int = 0, max_minutes: float = 30.0, micro: int = 256, gpu: str = "h100", save: bool = False,
+          save_every: int = 0, max_steps: int = 0, resume: bool = False):
     f = dict(h100=train_h100, a100=train_a100, l40s=train_l40s)[gpu]
     # spawn, not remote: with remote, a dropped connection on this machine cancels the job, even with --detach.
     call = f.spawn(fmt=fmt, label=label, save=save, positions=positions, epochs=epochs, batch_size=batch_size,
-                   lr_frac=lr_frac, eval_every=eval_every, max_minutes=max_minutes, micro=micro)
+                   lr_frac=lr_frac, eval_every=eval_every, max_minutes=max_minutes, micro=micro,
+                   save_every=save_every, max_steps=max_steps, resume=resume)
     print("started", label, call.object_id, "- needs `modal run --detach`; then fetch the result with:")
     print(f"  modal volume get chess-ashlm {label}.json data/runs/")

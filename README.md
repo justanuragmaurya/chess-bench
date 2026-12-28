@@ -57,21 +57,27 @@ CHESSBENCH_BASE_URL=http://127.0.0.1:8123/v1 CHESSBENCH_MAX_TOKENS=10 uv run pyt
 `training/data.py` turns a slice of the [Lichess evaluations](https://database.lichess.org/#evals) (CC0) into `data/train.jsonl`
 and `data/val.jsonl`, leaving out everything related to the benchmark. Lichess refuses parallel downloads, so use one connection.
 ```bash
-curl -r 0-134217727 https://database.lichess.org/lichess_db_eval.jsonl.zst -o data/raw/lichess_db_eval.part.zst
-uv run python -m training.data data/raw/lichess_db_eval.part.zst   # 25s
-uv run python -m training.check_data                               # about a minute
+curl -r 0-536870911 https://database.lichess.org/lichess_db_eval.jsonl.zst -o data/raw/lichess_db_eval.part.zst
+uv run python -m training.data data/raw/lichess_db_eval.part.zst
+uv run python -m training.check_data
 ```
+Add `--keep-val` to `training.data` when enlarging the data: `data/val.jsonl` stays as it is, so runs remain comparable.
 
 ## Training
 `training/train.py` trains ashLM on single positions, grading only the move. It imports ashLM's model and optimizer, so it needs
 that repo. `modal_app.py` runs it on one H100 with a hard time limit per job.
 ```bash
 export ASHLM_REPO=<ashLM repo>
-PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python -m training.encode fen <folder with tokenizer.tiktoken>
+PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python -m training.encode fen <folder with tokenizer.tiktoken> 5000000   # at most 5M
 uv run --with modal modal run modal_app.py::upload --fmt fen
 uv run --with modal modal run --detach modal_app.py::train --fmt fen --positions 1000000 --label ashlm-1m-fen --save
 uv run --with modal modal volume get chess-ashlm ashlm-1m-fen.json data/runs/     # when it has finished
 uv run python -m training.grade data/runs/ashlm-1m-fen.json      # then: python -m chessbench report
+```
+For long runs add `--save-every 1000` (about 96 s per save) and raise `--max-minutes`. If the run dies, start the same command
+again with `--resume`: it continues from the last save and refuses if the settings differ. The 5M run:
+```bash
+uv run --with modal modal run --detach modal_app.py::train --fmt fen --positions 5000000 --eval-every 1000 --save-every 1000 --max-minutes 110 --save --label ashlm-5m-fen
 ```
 Tests for the trainer need ashLM's Python:
 `PYTHONPATH=.:$ASHLM_REPO ASHLM_TOKENIZER=<tokenizer folder> $ASHLM_REPO/.venv/bin/python -m pytest tests/test_train.py`
