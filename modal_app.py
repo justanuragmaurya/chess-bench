@@ -107,6 +107,46 @@ def _train(gpu, fmt, label, save, resume=False, **kw):
     return result
 
 
+@app.function(gpu="H100", timeout=60 * 60, **common)
+def rl_h100(start, runs, label, save):
+    """RL from a saved model, one run after another in the same job (each starts from the saved model again)."""
+    import numpy as np, torch
+    from training.rl import rl
+    from training.train import AnswerModel, answer
+    t0 = time.time()
+    model, data, enc = load("fen")
+    weights = torch.load(f"/vol/{start}.pt", map_location="cpu", mmap=True)
+    with np.load("/vol/rl.npz") as z:
+        moves = {k: z[k] for k in z.files}
+    net, out = torch.compile(AnswerModel(model), dynamic=False), []
+    saved = [time.time()]
+
+    def keep(m, wait=600):      # the best model so far, at most every 10 minutes: a save costs GPU time
+        if time.time() - saved[0] > wait:
+            torch.save({k: v.cpu() for k, v in m.state_dict().items()}, f"/vol/{label}.pt")
+            volume.commit()
+            saved[0] = time.time()
+
+    for kw in runs:
+        model.load_state_dict(weights)
+        print("run", json.dumps(kw))
+        t = time.time()
+        history, best = rl(model, moves, enc.end, "cuda", net=net, on_best=keep if save else lambda m: None, **kw)
+        out.append(dict(args=kw, history=history, best_step=best, minutes=round((time.time() - t) / 60, 1),
+                        peak_gib=round(torch.cuda.max_memory_allocated() / 2**30, 1)))
+        Path(f"/vol/{label}.json").write_text(json.dumps(dict(label=label, start=start, runs=out)))
+        volume.commit()
+    result = dict(label=label, start=start, fmt="fen", gpu="H100", runs=out)
+    if save:
+        keep(model, wait=-1)      # rl() leaves the best version in the model
+    if save:      # only the final run sees the benchmark: settings are chosen on validation
+        result.update(history=[dict(val_loss=float("nan"))], **{k: [enc.decode([i for i in r if i >= 0]) for r in answer(AnswerModel(model), x, "cuda")]
+                      for k, x in (("val", data["val_x"][:2000]), ("bench", data["bench_x"]))})
+    result["job_usd"] = round(PRICE["H100"] / 3600 * (time.time() - t0), 3)
+    Path(f"/vol/{label}.json").write_text(json.dumps(result))
+    volume.commit()
+
+
 @app.function(gpu="H100", timeout=120 * 60, **common)
 def train_h100(**kw):
     return _train("H100", **kw)
@@ -126,6 +166,12 @@ def train_l40s(**kw):
 def upload(fmt: str):
     with volume.batch_upload(force=True) as b:
         b.put_file(str(HERE / f"data/{fmt}.npz"), f"/{fmt}.npz")
+
+
+@app.local_entrypoint()
+def rl(label: str, runs: str, start: str = "ashlm-5m-fen", save: bool = False):
+    """runs: a JSON list of settings for training.rl.rl, e.g. '[{"steps": 200, "lr_frac": 0.02}]'"""
+    print("started", label, rl_h100.spawn(start=start, runs=json.loads(runs), label=label, save=save).object_id)
 
 
 @app.local_entrypoint()
