@@ -1,0 +1,136 @@
+"""Chess training on Modal. Every GPU job has a hard time limit, so a stuck run cannot spend the budget.
+
+    export ASHLM_REPO=<ashLM repo>
+    uv run --with modal modal run modal_app.py::upload --fmt squares
+    uv run --with modal modal run modal_app.py::speed
+    uv run --with modal modal run modal_app.py::train --fmt squares --positions 100000 --epochs 3 --label sq-100k
+
+The base model is read from the existing "ashlm" volume, mounted read-only. Ours go to "chess-ashlm".
+"""
+import json, os, time
+from pathlib import Path
+import modal
+
+HERE = Path(__file__).parent
+ASHLM = os.environ.get("ASHLM_REPO", "/root/ashlm_repo")
+PRICE = {"H100": 4.61, "A100": 2.51, "L40S": 2.31}   # $/hour with 4 cores and 16 GiB, from PLAN.md
+
+app = modal.App("chess-ashlm")
+volume = modal.Volume.from_name("chess-ashlm", create_if_missing=True)
+base = modal.Volume.from_name("ashlm").read_only()
+image = (
+    modal.Image.debian_slim(python_version="3.12").apt_install("build-essential")
+    .uv_sync(uv_project_dir=ASHLM)
+    .env({"PYTHONUNBUFFERED": "1", "PYTHONPATH": "/root/chess:/root/ashlm_repo", "PYTORCH_ALLOC_CONF": "expandable_segments:True",
+          "TORCHINDUCTOR_CACHE_DIR": "/vol/torch_cache"})
+    .add_local_dir(f"{ASHLM}/ashlm", "/root/ashlm_repo/ashlm", ignore=["**/__pycache__"])
+    .add_local_dir(str(HERE / "training"), "/root/chess/training", ignore=["**/__pycache__"])
+)
+common = dict(image=image, volumes={"/vol": volume, "/base": base}, cpu=4, memory=16384)
+
+
+def load(fmt):
+    import numpy as np, torch
+    from ashlm import checkpoint
+    from ashlm.tokenizer import Tokenizer
+    from training.encode import Encoder
+    torch.set_float32_matmul_precision("high")
+    d = "/base/ashlm/checkpoints/base/d26"
+    model, _ = checkpoint.load_model(d, checkpoint.latest_step(d), device="cuda")
+    with np.load(f"/vol/{fmt}.npz") as z:
+        data = {k: z[k] for k in z.files}
+    return model, data, Encoder(Tokenizer.load("/base/ashlm/tokenizer"), fmt)
+
+
+def _speed(gpu, batches, micro):
+    import torch
+    from training.train import train
+    t0 = time.time()
+    model, data, _ = load("squares")
+    out = dict(gpu=gpu, name=torch.cuda.get_device_name(), load_s=round(time.time() - t0), runs=[])
+    for b in batches:
+        torch.cuda.reset_peak_memory_stats()
+        t = time.time()
+        _, sec = train(model, data, "cuda", 1_000_000, batch_size=b, micro=micro, max_steps=30, val_n=micro, max_minutes=3)
+        out["runs"].append(dict(batch=b, positions_per_s=round(b / sec), ms=round(1000 * sec), wall_s=round(time.time() - t),
+                                usd_per_1M=round(PRICE[gpu] / 3600 * 1e6 * sec / b, 2),
+                                peak_gib=round(torch.cuda.max_memory_allocated() / 2**30, 1)))
+    volume.commit()
+    out["job_usd"] = round(PRICE[gpu] / 3600 * (time.time() - t0), 3)
+    return out
+
+
+@app.function(gpu="H100", timeout=8 * 60, **common)
+def speed_h100(batches, micro):
+    return _speed("H100", batches, micro)
+
+
+@app.function(gpu="A100", timeout=8 * 60, **common)
+def speed_a100(batches, micro):
+    return _speed("A100", batches, micro)
+
+
+@app.function(gpu="L40S", timeout=8 * 60, **common)
+def speed_l40s(batches, micro):
+    return _speed("L40S", batches, micro)
+
+
+def _train(gpu, fmt, label, save, **kw):
+    import torch
+    from training.train import AnswerModel, answer, train
+    t0 = time.time()
+    model, data, enc = load(fmt)
+    history, sec = train(model, data, "cuda", **kw)
+    net = AnswerModel(model)
+    result = dict(label=label, fmt=fmt, gpu=gpu, args=kw, history=history, seconds_per_step=sec,
+                  val=[enc.decode(r) for r in answer(net, data["val_x"][:2000], "cuda")],
+                  bench=[enc.decode(r) for r in answer(net, data["bench_x"], "cuda")])
+    if save:
+        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, f"/vol/{label}.pt")
+    result["job_usd"] = round(PRICE[gpu] / 3600 * (time.time() - t0), 3)
+    Path(f"/vol/{label}.json").write_text(json.dumps(result))
+    volume.commit()
+    return result
+
+
+@app.function(gpu="H100", timeout=45 * 60, **common)
+def train_h100(**kw):
+    return _train("H100", **kw)
+
+
+@app.function(gpu="A100", timeout=60 * 60, **common)
+def train_a100(**kw):
+    return _train("A100", **kw)
+
+
+@app.function(gpu="L40S", timeout=60 * 60, **common)
+def train_l40s(**kw):
+    return _train("L40S", **kw)
+
+
+@app.local_entrypoint()
+def upload(fmt: str):
+    with volume.batch_upload(force=True) as b:
+        b.put_file(str(HERE / f"data/{fmt}.npz"), f"/{fmt}.npz")
+
+
+@app.local_entrypoint()
+def speed(batches: str = "512,1024", micro: int = 256, gpus: str = "h100,a100,l40s"):
+    fs = dict(h100=speed_h100, a100=speed_a100, l40s=speed_l40s)
+    calls = [(g, fs[g].spawn([int(b) for b in batches.split(",")], micro)) for g in gpus.split(",")]
+    for g, c in calls:
+        try:
+            print(json.dumps(c.get()))
+        except Exception as e:
+            print(g, "FAILED", repr(e)[:500])
+
+
+@app.local_entrypoint()
+def train(fmt: str, positions: int, label: str, epochs: float = 1.0, batch_size: int = 512, lr_frac: float = 0.8,
+          eval_every: int = 0, max_minutes: float = 30.0, micro: int = 256, gpu: str = "h100", save: bool = False):
+    f = dict(h100=train_h100, a100=train_a100, l40s=train_l40s)[gpu]
+    # spawn, not remote: with remote, a dropped connection on this machine cancels the job, even with --detach.
+    call = f.spawn(fmt=fmt, label=label, save=save, positions=positions, epochs=epochs, batch_size=batch_size,
+                   lr_frac=lr_frac, eval_every=eval_every, max_minutes=max_minutes, micro=micro)
+    print("started", label, call.object_id, "- needs `modal run --detach`; then fetch the result with:")
+    print(f"  modal volume get chess-ashlm {label}.json data/runs/")

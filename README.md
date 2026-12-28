@@ -61,3 +61,17 @@ curl -r 0-134217727 https://database.lichess.org/lichess_db_eval.jsonl.zst -o da
 uv run python -m training.data data/raw/lichess_db_eval.part.zst   # 25s
 uv run python -m training.check_data                               # about a minute
 ```
+
+## Training
+`training/train.py` trains ashLM on single positions, grading only the move. It imports ashLM's model and optimizer, so it needs
+that repo. `modal_app.py` runs it on one H100 with a hard time limit per job.
+```bash
+export ASHLM_REPO=<ashLM repo>
+PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python -m training.encode fen <folder with tokenizer.tiktoken>
+uv run --with modal modal run modal_app.py::upload --fmt fen
+uv run --with modal modal run --detach modal_app.py::train --fmt fen --positions 1000000 --label ashlm-1m-fen --save
+uv run --with modal modal volume get chess-ashlm ashlm-1m-fen.json data/runs/     # when it has finished
+uv run python -m training.grade data/runs/ashlm-1m-fen.json      # then: python -m chessbench report
+```
+Tests for the trainer need ashLM's Python:
+`PYTHONPATH=.:$ASHLM_REPO ASHLM_TOKENIZER=<tokenizer folder> $ASHLM_REPO/.venv/bin/python -m pytest tests/test_train.py`

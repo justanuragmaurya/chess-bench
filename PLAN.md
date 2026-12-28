@@ -19,7 +19,8 @@ The result is a chess-only model, separate from the ashLM chat model.
 | **ashLM-base before chess training, no examples** | **-85 (0% legal)** |
 | ashLM-base, four solved examples in the prompt | -76 (10% legal, by luck) |
 | Untrained Qwen3-0.6B, direct answer | -85 (0% legal) |
-| Beat random moves | above ~10 |
+| **ashLM after 1M positions (step 3)** | **20 (22 on the full 200; 92% legal there)** |
+| Beat random moves | above ~10: **done**, clear on the full 200 |
 | Claude Opus 5.6 | 82 |
 | GPT-6.3 Astra | 91 |
 
@@ -35,9 +36,20 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
    Stored moves give away 0.35% win probability on average against a fresh Stockfish search (160 checked).
    *Still needed:* about 400 MB more for the 5M run (step 4). Only 37% of positions have other moves scored, so RL (step 5)
    needs its own Stockfish scores for every legal move.
-3. **Small supervised runs.** First adapt ashLM's code: chess data loader, one GPU instead of 8. Then 100k, then 1M positions. Plot benchmark skill and legal-move rate against data size.
-   *Decision: scale up only if the curve is still climbing.*
-4. **Large supervised run.** About 5M positions on Modal (more if the speed test allows). Continue until at least 90% legal on unseen positions
+3. **Small supervised runs: done** (29 Dec 2026, one H100, about $3.60 including a lost run).
+
+   | Run | Legal, validation | Stockfish's move, validation | Skill, full 200 | Legal, full 200 |
+   |---|---|---|---|---|
+   | 100k x 2 passes, squares | 61.7% | 8.9% | -33 | 62% |
+   | 100k x 2 passes, FEN | 65.4% | 9.2% | -18 | 74% |
+   | **1M x 1 pass, FEN** | **90.2%** | **21.9%** | **22 (12 to 32)** | **92%** |
+
+   Validation = 2,000 positions. FEN beat squares by 2.9 standard errors on legal moves, so FEN is the format from here on.
+   *Decision: the curve is still climbing, so step 4 is worth running.*
+   Weak spots of the 1M model: 50% legal when in check (94% otherwise); 63% of its illegal moves leave the king in
+   check; endgame skill 3, against 56 in openings.
+4. **Large supervised run.** About 5M positions on Modal (more if budget allows). First add saving and resuming, since a
+   failure in a 90-minute run is expensive. Continue until at least 90% legal on unseen positions
    and the score flattens.
 5. **RL (GRPO).** Start from step 4. Track legal-move rate and legal-move quality separately.
    Keep the step 4 model as the comparison, so RL's contribution is measured.
@@ -50,7 +62,7 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
   version is not the starting point: chat and math training does not help chess.
 - **Tokens:** ashLM splits every normal move into 4 tokens and a one-symbol-per-square board into exactly 64;
   plain FEN averages 47 but is cut unevenly.
-- **Board format:** train plain FEN and one-symbol-per-square on the same 100k positions; keep the better one.
+- **Board format:** plain FEN, chosen in step 3 over one symbol per square.
   Frontier models keep their current prompt, and results say so.
 - **Illegal-move penalty:** start at -0.5, then try -0.25 and -1 in short runs at the RL stage.
 
@@ -74,8 +86,10 @@ Prices from modal.com/pricing, 28 Dec 2026. "All-in" adds 4 CPU cores and 16 GiB
 | RL, including penalty tests | $6 |
 | Reserve for failed runs | $6 |
 
-- ashLM's pretraining ran at about 85,000 tokens/s per H200. If one H100 gets close and a position takes ~75 tokens,
-  1M positions costs about $1.20 and 5M about $6. **Not measured for chess training**; the speed test replaces it.
+- **Measured:** one H100 trains 980 positions/s, so 1M costs about $1.30 plus $0.20 of startup; 5M about $6.50 and
+  90 minutes. A100 40 GB and L40S ran out of memory at 512 positions per pass and were not retested: they cost about
+  half as much per hour but have about a third of the computing power.
+- Spent so far: about $3.60 (estimated from run times, not Modal's bill).
 - Expected total: about $15-19. Modal credit on 29 Dec 2026: $27.48.
 - Baseline and data preparation run on the Mac for free.
 - Modal can interrupt GPU jobs, and one call runs at most 24 hours: save checkpoints often and resume from them.
