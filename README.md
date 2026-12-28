@@ -38,8 +38,8 @@ Also avoid the games in `data/positions.jsonl` (`game` field): use a different m
 - `stockfish:elo1320` is a reference point, not a calibrated human rating.
 
 ## Rebuild or check
-`data/` is not in git, including the benchmark positions, so a fresh clone cannot run the benchmark or all tests
-until you copy `data/` over.
+`data/` is not in git, including the benchmark positions, so a fresh clone cannot run the benchmark or all tests.
+The positions will be released later as a chess benchmark.
 
 `data/raw/2026-11.part.zst` is the first 27 MB of the November 2026 Lichess dump (CC0).
 `python -m chessbench.generate` rebuilds the set (75s); `python -m chessbench.check_scores` rechecks it (40s).

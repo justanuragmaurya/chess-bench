@@ -11,6 +11,7 @@ The result is a chess-only model, separate from the ashLM chat model.
 - No legal-move list and no forced legality in training. Forced legality (the harness) is on only when people play it.
 - The headline score is without the harness. A with-harness score is reported separately (not built yet).
 - RL reward: legal moves 0 to 1 by quality; illegal moves negative (see defaults).
+- The benchmark positions stay private for now (`data/` is not in git). They will be released later as a separate chess benchmark.
 
 ## Targets (skill, mini set, medium effort, 28 Dec 2026)
 | Milestone | Skill |
