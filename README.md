@@ -1,0 +1,54 @@
+# chess-bench
+
+Held-out chess benchmark: 200 positions from 200 different rated Lichess games (1 Nov 2026, rapid or slower,
+both players 1500+). 50 each of opening, middlegame, tactical and endgame. **Never train on these.**
+
+## Run
+```bash
+uv run python -m chessbench run --model claude:claude-opus-5-6 --effort medium --set mini
+uv run python -m chessbench run --model codex:gpt-6.3-astra --effort medium --set mini
+uv run python -m chessbench report --set mini
+```
+- `mini` = 40 positions, `full` = 200. Results are saved as they arrive; rerun the same command to resume.
+- Your own model: serve it with an OpenAI-compatible server (vLLM, mlx_lm.server), set `CHESSBENCH_BASE_URL`,
+  then `--model local:<name>`.
+- `--show-legal` lists the legal moves in the prompt (easier; reported as a separate run).
+- Whole games: `play --model ... --opponent random|stockfish:elo1320 --games 2`. Each model move is one call.
+  An illegal move loses the game.
+
+## Scoring
+Stockfish 19 scored every legal move in advance (1M nodes per position). A move's loss is the win probability it
+gives away (Lichess formula). An illegal or missing move forfeits, so it loses everything the position was worth.
+**Skill** = 100 x (1 - total loss / expected loss of random legal moves). 100 = Stockfish, 0 = random.
+"Skill, legal only" ignores illegal moves: it separates "knows the rules" from "plays well".
+
+Not scored: usage limits, timeouts, network errors (retried on resume), and answers where Codex used a tool
+(listed as Discarded).
+
+## Keep it out of training
+```bash
+cat train_fens.txt | uv run python -m chessbench filter > clean_fens.txt
+```
+Or call `chessbench.core.is_held_out(fen)`. It also catches colour-swapped and mirrored copies.
+Also avoid the games in `data/positions.jsonl` (`game` field): use a different month for training.
+
+## Limits
+- CLI results test the model plus its CLI's own instructions, and effort levels are not equal across vendors.
+- Openings can overlap with well-known theory, so memory may help there.
+- `stockfish:elo1320` is a reference point, not a calibrated human rating.
+
+## Rebuild or check
+`data/` is not in git, including the benchmark positions, so a fresh clone cannot run the benchmark or all tests
+until you copy `data/` over.
+
+`data/raw/2026-11.part.zst` is the first 27 MB of the November 2026 Lichess dump (CC0).
+`python -m chessbench.generate` rebuilds the set (75s); `python -m chessbench.check_scores` rechecks it (40s).
+Changing the positions changes the benchmark ID, and old results stop counting.
+
+## Testing an ashLM model
+ashLM runs on its own code, so a small server connects it. Base models only continue text, so prompts end in `MOVE:`.
+```bash
+<ashLM repo>/.venv/bin/python tools/ashlm_server.py <ashLM repo> <release folder> 8123
+CHESSBENCH_BASE_URL=http://127.0.0.1:8123/v1 CHESSBENCH_MAX_TOKENS=10 uv run python -m chessbench run --model local:0shot --label ashlm-base-0shot --set mini --concurrency 1
+```
+`local:4shot` adds four solved positions from `data/examples_prompts.json` (made by `tools/make_examples.py`; never benchmark positions).

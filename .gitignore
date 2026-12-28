@@ -1,0 +1,31 @@
+# --- Secrets: never commit (this repo is public) ---
+.env
+.env.*
+*.key
+*.pem
+.modal.toml
+.netrc
+
+# --- Datasets, checkpoints and weights: too big for git ---
+data/
+checkpoints/
+*.pt
+*.pkl
+*.safetensors
+*.parquet
+*.zst
+wandb/
+runs/
+hf_export/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# --- OS / editors / local tools ---
+.DS_Store
+.idea/
+.vscode/
+.claude/

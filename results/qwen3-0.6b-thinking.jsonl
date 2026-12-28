@@ -1,0 +1,40 @@
+{"id": "opening-001", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 39.9, "text": "\n\nMOVE: e2", "status": "ok", "output_tokens": 1278}
+{"id": "middlegame-004", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 77.8, "text": "\n\nMOVE: a1", "status": "ok", "output_tokens": 2078}
+{"id": "opening-007", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 92.4, "text": "\n\nMOVE: e4", "status": "ok", "output_tokens": 2345}
+{"id": "opening-005", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 76.5, "text": "\n\nMOVE: c7q", "status": "ok", "output_tokens": 3225}
+{"id": "opening-004", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 107.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-000", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 107.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-009", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 107.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-006", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 107.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-003", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 107.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-008", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 118.3, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "opening-002", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 118.3, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-000", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.1, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-001", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.7, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-002", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.7, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-003", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.7, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-005", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.7, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-006", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.7, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-007", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.3, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "middlegame-008", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.3, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-002", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 23.6, "text": "\n\nMOVE: g3", "status": "ok", "output_tokens": 945}
+{"id": "tactical-005", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 47.6, "text": "\n\nMOVE: e5", "status": "ok", "output_tokens": 1830}
+{"id": "tactical-007", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 52.5, "text": "\n\nMOVE: e3", "status": "ok", "output_tokens": 1756}
+{"id": "tactical-000", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": "g5b5", "seconds": 77.3, "text": "\n\nMOVE: g5b5", "status": "ok", "output_tokens": 2740}
+{"id": "middlegame-009", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 123.6, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-001", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 121.0, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-003", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 121.0, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-004", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 121.0, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-006", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 120.9, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "tactical-009", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 59.5, "text": "\n\nMOVE: e4", "status": "ok", "output_tokens": 1847}
+{"id": "endgame-002", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 58.7, "text": "\n\nMOVE: a2", "status": "ok", "output_tokens": 1946}
+{"id": "tactical-008", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 129.0, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-000", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 128.9, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-001", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 129.6, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-007", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 54.9, "text": "\n\nMOVE: h2", "status": "ok", "output_tokens": 1657}
+{"id": "endgame-003", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 127.4, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-004", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 127.4, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-005", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 123.8, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-006", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 122.4, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-008", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 95.2, "text": "", "status": "ok", "output_tokens": 4096}
+{"id": "endgame-009", "bench": "38e6250eea", "run": "qwen3-0.6b-thinking", "move": null, "seconds": 79.9, "text": "\n\nMOVE: c1", "status": "ok", "output_tokens": 3841}

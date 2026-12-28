@@ -1,0 +1,40 @@
+{"id": "opening-000", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.3, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-001", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 3.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-002", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.4, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-003", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.4, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-004", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.5, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-005", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-006", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-007", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.3, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-008", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.5, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "opening-009", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.3, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-000", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-001", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.1, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-002", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.6, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-003", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 1.9, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-004", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.3, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-005", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-006", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-007", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 1.9, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-008", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.1, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "middlegame-009", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-000", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.1, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-001", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-002", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-003", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-004", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-005", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-006", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.3, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-007", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "tactical-008", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.0, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "tactical-009", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "endgame-000", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.6, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "endgame-001", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.3, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "endgame-002", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.1, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "endgame-003", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.0, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "endgame-004", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: 8/6p1/5k2", "status": "ok", "output_tokens": 10}
+{"id": "endgame-005", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: <uci>", "status": "ok", "output_tokens": 10}
+{"id": "endgame-006", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.0, "text": "MOVE: 8/4k3/8/3", "status": "ok", "output_tokens": 10}
+{"id": "endgame-007", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.7, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "endgame-008", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": "e2e4", "seconds": 2.1, "text": "MOVE: 1. e2e4", "status": "ok", "output_tokens": 10}
+{"id": "endgame-009", "bench": "38e6250eea", "run": "ashlm-base-0shot", "move": null, "seconds": 2.2, "text": "MOVE: 1bK5/1P4k", "status": "ok", "output_tokens": 10}
