@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play ashLM-chess</title>
+<link rel="icon" href="/piece/bN.svg">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#eef1f0, #161b1c); --panel: light-dark(#fff, #1f2627); --ink: light-dark(#1b2425, #e6ecea);
+  --soft: light-dark(#5b6a6a, #9aa9a7); --line: light-dark(#d5dcda, #323c3d); --accent: light-dark(#1f6f6b, #6cc3b8);
+  --on-accent: light-dark(#fff, #10201f); --light: #e3e8e1; --dark: #7d9a96; --mark: #e8b64c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
+main { --size: min(100vw - 384px, 100vh - 64px, 720px); display: grid; grid-template-columns: var(--size) 320px; gap: 32px;
+  justify-content: center; align-items: start; padding: 32px 16px; }
+#board { position: relative; width: var(--size); height: var(--size); display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr);
+  border-radius: 6px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; background: var(--light); font: inherit; border-radius: 0; }
+.sq.d { background: var(--dark); }
+.sq.last::before, .sq.sel::before { content: ""; position: absolute; inset: 0; background: var(--mark); opacity: .5; }
+.sq.sel::before { opacity: .8; }
+.sq.check::before { content: ""; position: absolute; inset: 0; background: radial-gradient(#d43c2c, #d43c2c00 72%); opacity: 1; }
+.sq.can::after { content: ""; position: absolute; inset: 35%; border-radius: 50%; background: #14302e; opacity: .35; }
+.sq.can.full::after { inset: 4%; background: none; border: 5px solid #14302e; }
+.sq:focus-visible { outline: 3px solid #14302e; outline-offset: -3px; z-index: 2; }
+.sq img { position: absolute; inset: 3%; width: 94%; height: 94%; pointer-events: none; }
+.sq img.held { z-index: 5; position: fixed; inset: auto; transform: translate(-50%, -50%) scale(1.08); }
+.sq i { position: absolute; font: 600 11px/1 system-ui; color: #4c6562; pointer-events: none; }
+.sq.d i { color: #eef3ef; } .sq i.f { right: 4px; bottom: 4px; } .sq i.r { left: 4px; top: 4px; }
+#promo { position: absolute; inset: 0; z-index: 10; display: grid; place-content: center; grid-auto-flow: column; gap: 8px; background: #0f1a1ab0; }
+#promo[hidden] { display: none; }
+#promo button { width: calc(var(--size) / 6); height: calc(var(--size) / 6); padding: 6px; background: var(--light); }
+#promo img { width: 100%; height: 100%; }
+aside { display: grid; gap: 24px; min-width: 0; }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; } h2 { font-size: 15px; margin: 0 0 8px; }
+#status { margin: 4px 0 0; min-height: 3em; color: var(--soft); }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.row button { padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); white-space: nowrap; }
+.row button:hover:not(:disabled) { border-color: var(--accent); }
+.row button:disabled { opacity: .45; cursor: default; }
+.row .go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.choice { display: grid; grid-template-columns: 4.2em 1fr 3.2em; align-items: center; gap: 8px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+.choice span:last-child { text-align: right; color: var(--soft); }
+.choice div { height: 8px; border-radius: 2px; background: var(--line); overflow: hidden; } .choice div b { display: block; height: 100%; background: var(--accent); }
+.note { margin: 6px 0 0; font-size: 14px; color: var(--soft); }
+#moves { margin: 0; padding: 0; list-style: none; max-height: 220px; overflow: auto; font-variant-numeric: tabular-nums; }
+#moves li { display: grid; grid-template-columns: 2.6em 1fr 1fr; padding: 2px 0; } #moves li span:first-child { color: var(--soft); }
+@media (max-width: 900px) { main { grid-template-columns: var(--size); --size: min(100vw - 32px, 640px); padding: 16px; gap: 20px; } #status { min-height: 0; } }
+@media (max-width: 500px) { .sq i { font-size: 8px; } .sq i.f { right: 2px; bottom: 2px; } .sq i.r { left: 2px; top: 2px; } }
+</style>
+<main>
+  <div id="board" aria-label="Chess board"></div>
+  <aside>
+    <header><h1>Play ashLM-chess</h1><p id="status" role="status">Loading…</p></header>
+    <div class="row">
+      <button class="go" id="white">Play White</button><button class="go" id="black">Play Black</button>
+      <button id="undo">Take back</button><button id="flip">Flip board</button>
+    </div>
+    <section><h2>What the model considered</h2><div id="top"></div></section>
+    <section><h2>Moves</h2><ol id="moves"></ol></section>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id), board = $("board"), NAMES = {p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king"}
+let me = "w", flipped = false, g = null, thoughts = null, sel = null, drag = null, busy = false, failed = null, turnId = 0
+
+const squares = {}
+for (let i = 0; i < 64; i++) { const b = document.createElement("button"); b.className = "sq"; board.append(b) }
+const promo = Object.assign(document.createElement("div"), {id: "promo", hidden: true}); board.append(promo)
+
+function pieces(fen) {
+  const out = {}
+  fen.split(" ")[0].split("/").forEach((row, r) => { let f = 0
+    for (const c of row) if (+c) f += +c; else out["abcdefgh"[f++] + (8 - r)] = (c < "a" ? "w" : "b") + c.toUpperCase() })
+  return out
+}
+const myTurn = () => g && !busy && !failed && !g.result && g.turn === me
+const targets = from => myTurn() ? g.legal.filter(m => m.startsWith(from)).map(m => m.slice(2, 4)) : []
+
+function draw() {
+  if (!g) return
+  const P = pieces(g.fen), last = g.moves.at(-1) || "", can = sel ? targets(sel) : []
+  ;[...board.querySelectorAll(".sq")].forEach((b, i) => {
+    const n = flipped ? 63 - i : i, f = n % 8, r = 8 - (n >> 3), s = "abcdefgh"[f] + r, p = P[s]
+    squares[s] = b; b.dataset.s = s
+    b.className = "sq" + ((f + r) % 2 ? " d" : "") + (last.includes(s) ? " last" : "") + (s === sel ? " sel" : "")
+      + (can.includes(s) ? " can" + (p ? " full" : "") : "") + (g.check && p === g.turn + "K" ? " check" : "")
+    b.ariaLabel = s + (p ? `, ${p[0] === "w" ? "white" : "black"} ${NAMES[p[1].toLowerCase()]}` : ", empty") + (can.includes(s) ? ", can move here" : "")
+    b.tabIndex = 0
+    b.innerHTML = (p ? `<img alt="" draggable="false" src="/piece/${p}.svg">` : "") + (i % 8 === 0 ? `<i class="r">${r}</i>` : "") + (i > 55 ? `<i class="f">${s[0]}</i>` : "")
+  })
+  $("undo").disabled = busy || g.moves.length < (me === "w" ? 1 : 2)
+  $("status").textContent = status()
+  if (failed) { const b = document.createElement("button"); b.textContent = "Try again"; b.onclick = failed; $("status").append(" ", b) }
+  $("moves").innerHTML = g.san.length ? "" : `<li style="display:block" class="note">No moves yet.</li>`
+  for (let i = 0; i < g.san.length; i += 2) $("moves").insertAdjacentHTML("beforeend", `<li><span>${i / 2 + 1}.</span><span>${g.san[i]}</span><span>${g.san[i + 1] || ""}</span></li>`)
+  $("moves").scrollTop = 1e6
+  const pct = x => x >= .995 ? "100%" : x < .01 ? "<1%" : Math.round(x * 100) + "%"
+  $("top").innerHTML = thoughts ? thoughts.top.map(t => `<div class="choice"><span>${t.san}</span><div><b style="width:${t.chance * 100}%"></b></div><span>${pct(t.chance)}</span></div>`).join("")
+    + `<p class="note">Answered in ${thoughts.seconds} s, without searching ahead. ${pct(thoughts.illegal)} of its guess was on illegal moves, which it can't play here.</p>`
+    : `<p class="note">After its move, you'll see its favourite moves and how sure it was.</p>`
+}
+function status() {
+  if (failed) return "Can't reach the server. Check that demo/server.py is running."
+  if (g.result) {
+    const won = {"1-0": "w", "0-1": "b"}[g.result]
+    return (won ? won === me ? "You won" : "ashLM won" : "Draw") + ": " + g.reason + "."
+  }
+  if (g.turn !== me) return "ashLM is choosing a move…"
+  return `Your move. You play ${me === "w" ? "White" : "Black"}.` + (g.check ? " You're in check." : "")
+}
+async function call(path, moves) {
+  const r = await fetch(path, {method: "POST", body: JSON.stringify({moves})})
+  if (!r.ok) throw Error((await r.json()).error)
+  return r.json()
+}
+// Go to this position, then let the model answer if it is its turn. A newer call makes an older one's answer void.
+async function go(moves) {
+  const id = ++turnId
+  busy = true; failed = sel = null; promo.hidden = true
+  try {
+    let s = await call("/api/state", moves)
+    if (id !== turnId) return
+    g = s; save(); draw()
+    if (!g.result && g.turn !== me) {
+      s = await call("/api/reply", moves)
+      if (id !== turnId) return
+      thoughts = s.thoughts; g = s; save(); busy = false; draw(); slide(g.moves.at(-1))
+    }
+    busy = false
+  } catch (e) {
+    if (id !== turnId) return
+    busy = false; failed = () => go(moves)
+    g ??= {fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", turn: "w", moves: [], legal: [], san: []}
+  }
+  draw()
+}
+function slide(m) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+  const a = squares[m.slice(0, 2)].getBoundingClientRect(), to = squares[m.slice(2, 4)], b = to.getBoundingClientRect(), img = to.querySelector("img")
+  to.style.zIndex = 4
+  img.animate([{transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)`}, {transform: "none"}], {duration: 200, easing: "ease-out"}).onfinish = () => to.style.zIndex = ""
+}
+const save = () => localStorage.setItem("game", JSON.stringify({me, moves: g.moves}))
+function start(side) { me = side; flipped = side === "b"; thoughts = null; go([]) }
+
+function tryMove(from, to) {
+  const m = g.legal.filter(m => m.startsWith(from + to))
+  if (!myTurn() || !m.length) return false
+  if (m.length === 1) { go([...g.moves, m[0]]); return true }
+  promo.innerHTML = ""
+  for (const p of "qrbn") {
+    const b = document.createElement("button"); b.ariaLabel = "Promote to " + NAMES[p]
+    b.innerHTML = `<img alt="" src="/piece/${me}${p.toUpperCase()}.svg">`
+    b.onclick = () => go([...g.moves, from + to + p]); promo.append(b)
+  }
+  promo.hidden = false; promo.firstChild.focus()
+  return true
+}
+function pick(s) {      // a click, tap or key press on a square
+  if (sel && sel !== s && tryMove(sel, s)) return
+  sel = s !== sel && targets(s).length ? s : null
+  draw()
+}
+const at = e => document.elementFromPoint(e.clientX, e.clientY)?.closest(".sq")?.dataset.s
+board.addEventListener("pointerdown", e => {
+  const s = e.target.closest(".sq")?.dataset.s
+  if (!s || e.button || !promo.hidden) return
+  drag = {s, x: e.clientX, y: e.clientY, was: sel === s, moved: false}
+  if (targets(s).length && !(sel && targets(sel).includes(s))) { sel = s; draw() }
+})
+addEventListener("pointermove", e => {
+  if (!drag || sel !== drag.s) return
+  if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return
+  drag.moved = true
+  const img = squares[drag.s].querySelector("img"), w = squares[drag.s].offsetWidth
+  if (img) { img.className = "held"; Object.assign(img.style, {left: e.clientX + "px", top: e.clientY + "px", width: w + "px", height: w + "px"}) }
+})
+addEventListener("pointerup", e => {
+  const d = drag; drag = null
+  if (!d) return
+  const s = at(e)
+  if (d.moved) { if (!s || s === d.s || !tryMove(d.s, s)) draw() }
+  else if (s === d.s && (sel !== s || d.was)) pick(s)
+})
+addEventListener("pointercancel", () => { drag = null; draw() })
+board.addEventListener("click", e => { const s = e.target.closest(".sq")?.dataset.s; if (s && e.detail === 0 && promo.hidden) pick(s) })      // keyboard
+promo.addEventListener("click", e => { if (e.target === promo) { promo.hidden = true; sel = null; draw() } })
+addEventListener("keydown", e => { if (e.key === "Escape") { promo.hidden = true; sel = null; draw() } })
+
+$("white").onclick = () => start("w")
+$("black").onclick = () => start("b")
+$("flip").onclick = () => { flipped = !flipped; draw() }
+$("undo").onclick = () => {      // back to your previous turn
+  const n = g.moves.length, mine = (n % 2 === 0) === (me === "w")
+  thoughts = null; go(g.moves.slice(0, n - (mine ? 2 : 1)))
+}
+let old = null
+try { old = JSON.parse(localStorage.getItem("game")) } catch {}
+if (old?.moves) { me = old.me; flipped = me === "b"; go(old.moves) } else start("w")
+</script>
+</html>

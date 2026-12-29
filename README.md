@@ -116,6 +116,14 @@ hf upload justanurag/ashLM-chess data/hf_export .
 ```
 `tools/chess_move.py` is the small script people use to ask the model for a move.
 
+## Play against it in the browser
+```bash
+uv run demo/server.py      # then open http://127.0.0.1:8000
+```
+The first run fetches ashLM's code into `data/ashLM` and, unless `data/hf_export` exists, the 5.2 GB weights from Hugging Face.
+It needs about 8 GB of free memory. `demo/index.html` is the board; `demo/server.py` checks the rules and asks the model.
+The model may play only legal moves here, and the page shows its five favourite moves and how sure it was.
+
 ## Full games
 ```bash
 PYTHONPATH=.:$ASHLM_REPO:<this project's site-packages> $ASHLM_REPO/.venv/bin/python tools/chess_server.py <release folder of ashLM-base> <weights .pt>
