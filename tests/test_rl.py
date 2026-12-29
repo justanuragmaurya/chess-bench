@@ -81,3 +81,11 @@ def test_learns_better_moves_and_freezes_the_rest():
     print(p0, p1)
     assert p1 > p0 + 0.1 or p1 > 0.95
     assert all(torch.equal(v, m.state_dict()[k]) for k, v in frozen.items())
+
+
+def test_judge_mixes_tactics_like_the_benchmark():
+    from training.rl import judge
+    m, d = tiny(), data()
+    d.update({f"tac_{k}": d[f"val_{k}"] for k in ("x", "start", "moves", "win")})
+    r = judge(m, d, enc.end, "cpu")
+    assert r["skill"] == pytest.approx(0.75 * r["general"] + 0.25 * r["tactics"]) and r["general"] == r["tactics"]

@@ -27,8 +27,11 @@ def stakes(r):
 def main():
     from ashlm.tokenizer import Tokenizer
     enc, out = Encoder(Tokenizer.load(sys.argv[1]), "fen"), {}
-    for name in ("train", "val"):
-        rows = [json.loads(l) for l in open(ROOT / f"data/rl_{name}.jsonl")]
+    files = dict(train=["train"], val=["val"])
+    if (ROOT / "data/rl_tac_train.jsonl").exists():      # tactics too: mixed into training, a validation set of their own
+        files.update(train=["train", "tac_train"], tac=["tac_val"])
+    for name in files:
+        rows = [json.loads(l) for f in files[name] for l in open(ROOT / f"data/rl_{f}.jsonl")]
         n = len(rows)
         if name == "train":
             rows = [r for r in rows if stakes(r) >= STAKES]

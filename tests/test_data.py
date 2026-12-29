@@ -52,3 +52,11 @@ def test_drops():
     assert clean(line(fen, [dict(ok[0], depth=10)]), set())[1] == "shallow"
     assert clean(line(fen, [dict(depth=30, pvs=[dict(cp=0, line="e2e5")])]), set())[1] == "illegal move"
     assert clean(line("8/8/8/8/8/8/8/K7 w - -", ok), set())[1] == "broken position"
+
+
+def test_puzzle_rows():
+    from training.puzzles import rows
+    fen = "6k1/5ppp/8/8/8/7r/5PPP/R5K1 b - - 0 1"
+    out = rows(fen, "h3b3 a1a8 b3b8 a8b8")
+    assert [m for _, m in out] == ["a1a8", "a8b8"] and all(" w " in f for f, _ in out)
+    assert rows(fen, "h3b3 a1h8") == []          # an illegal solution is dropped

@@ -29,7 +29,8 @@ image = (
 common = dict(image=image, volumes={"/vol": volume, "/base": base}, cpu=4, memory=16384)
 
 
-def load(fmt):
+def load(fmt, start=None):
+    """ashLM-base and our data. start: one of our own saved models instead of the base weights."""
     import numpy as np, torch
     from ashlm import checkpoint
     from ashlm.tokenizer import Tokenizer
@@ -37,9 +38,11 @@ def load(fmt):
     torch.set_float32_matmul_precision("high")
     d = "/base/ashlm/checkpoints/base/d26"
     model, _ = checkpoint.load_model(d, checkpoint.latest_step(d), device="cuda")
+    if start:
+        model.load_state_dict(torch.load(f"/vol/{start}.pt", map_location="cpu", mmap=True))
     with np.load(f"/vol/{fmt}.npz") as z:
         data = {k: z[k] for k in z.files}
-    return model, data, Encoder(Tokenizer.load("/base/ashlm/tokenizer"), fmt)
+    return model, data, Encoder(Tokenizer.load("/base/ashlm/tokenizer"), "squares" if fmt == "squares" else "fen")
 
 
 def _speed(gpu, batches, micro):
@@ -82,11 +85,11 @@ def _owner(label):
     return p.read_text() if p.exists() else None
 
 
-def _train(gpu, fmt, label, save, resume=False, **kw):
+def _train(gpu, fmt, label, save, resume=False, start=None, **kw):
     import torch
     from training.train import AnswerModel, answer, train
     t0 = time.time()
-    model, data, enc = load(fmt)
+    model, data, enc = load(fmt, start)
     ckpt = f"/vol/{label}.ckpt"
     if os.path.exists(ckpt) and not resume and modal.current_function_call_id() != _owner(label):
         raise RuntimeError(f"{ckpt} exists: pass --resume to continue it, or use another label")
@@ -94,7 +97,7 @@ def _train(gpu, fmt, label, save, resume=False, **kw):
     volume.commit()
     history, sec = train(model, data, "cuda", ckpt=ckpt, on_save=volume.commit, **kw)
     net = AnswerModel(model)
-    result = dict(label=label, fmt=fmt, gpu=gpu, args=kw, history=history, seconds_per_step=sec,
+    result = dict(label=label, fmt="fen" if fmt != "squares" else fmt, data=fmt, start=start, gpu=gpu, args=kw, history=history, seconds_per_step=sec,
                   val=[enc.decode(r) for r in answer(net, data["val_x"][:2000], "cuda")],
                   bench=[enc.decode(r) for r in answer(net, data["bench_x"], "cuda")])
     if save:
@@ -108,16 +111,21 @@ def _train(gpu, fmt, label, save, resume=False, **kw):
 
 
 @app.function(gpu="H100", timeout=60 * 60, **common)
-def rl_h100(start, runs, label, save):
+def rl_h100(start, runs, label, save, compare=()):
     """RL from a saved model, one run after another in the same job (each starts from the saved model again)."""
     import numpy as np, torch
-    from training.rl import rl
+    from training.rl import judge, rl
     from training.train import AnswerModel, answer
     t0 = time.time()
     model, data, enc = load("fen")
     weights = torch.load(f"/vol/{start}.pt", map_location="cpu", mmap=True)
     with np.load("/vol/rl.npz") as z:
         moves = {k: z[k] for k in z.files}
+    others = {}
+    for name in compare:      # older models on the same validation positions
+        model.load_state_dict(torch.load(f"/vol/{name}.pt", map_location="cpu", mmap=True))
+        others[name] = judge(model, moves, enc.end, "cuda")
+        print(name, json.dumps({k: v for k, v in others[name].items() if not k.startswith("each")}))
     net, out = torch.compile(AnswerModel(model), dynamic=False), []
     saved = [time.time()]
 
@@ -136,7 +144,7 @@ def rl_h100(start, runs, label, save):
                         peak_gib=round(torch.cuda.max_memory_allocated() / 2**30, 1)))
         Path(f"/vol/{label}.json").write_text(json.dumps(dict(label=label, start=start, runs=out)))
         volume.commit()
-    result = dict(label=label, start=start, fmt="fen", gpu="H100", runs=out)
+    result = dict(label=label, start=start, fmt="fen", gpu="H100", runs=out, others=others)
     if save:
         keep(model, wait=-1)      # rl() leaves the best version in the model
     if save:      # only the final run sees the benchmark: settings are chosen on validation
@@ -147,7 +155,7 @@ def rl_h100(start, runs, label, save):
     volume.commit()
 
 
-@app.function(gpu="H100", timeout=120 * 60, **common)
+@app.function(gpu="H100", timeout=95 * 60, **common)
 def train_h100(**kw):
     return _train("H100", **kw)
 
@@ -169,9 +177,10 @@ def upload(fmt: str):
 
 
 @app.local_entrypoint()
-def rl(label: str, runs: str, start: str = "ashlm-5m-fen", save: bool = False):
+def rl(label: str, runs: str, start: str = "ashlm-5m-fen", save: bool = False, compare: str = ""):
     """runs: a JSON list of settings for training.rl.rl, e.g. '[{"steps": 200, "lr_frac": 0.02}]'"""
-    print("started", label, rl_h100.spawn(start=start, runs=json.loads(runs), label=label, save=save).object_id)
+    print("started", label, rl_h100.spawn(start=start, runs=json.loads(runs), label=label, save=save,
+                                              compare=[c for c in compare.split(",") if c]).object_id)
 
 
 @app.local_entrypoint()
@@ -188,11 +197,11 @@ def speed(batches: str = "512,1024", micro: int = 256, gpus: str = "h100,a100,l4
 @app.local_entrypoint()
 def train(fmt: str, positions: int, label: str, epochs: float = 1.0, batch_size: int = 512, lr_frac: float = 0.8,
           eval_every: int = 0, max_minutes: float = 30.0, micro: int = 256, gpu: str = "h100", save: bool = False,
-          save_every: int = 0, max_steps: int = 0, resume: bool = False):
+          save_every: int = 0, max_steps: int = 0, resume: bool = False, start: str = "", decay: float = 0.5):
     f = dict(h100=train_h100, a100=train_a100, l40s=train_l40s)[gpu]
     # spawn, not remote: with remote, a dropped connection on this machine cancels the job, even with --detach.
     call = f.spawn(fmt=fmt, label=label, save=save, positions=positions, epochs=epochs, batch_size=batch_size,
                    lr_frac=lr_frac, eval_every=eval_every, max_minutes=max_minutes, micro=micro,
-                   save_every=save_every, max_steps=max_steps, resume=resume)
+                   save_every=save_every, max_steps=max_steps, resume=resume, start=start or None, decay=decay)
     print("started", label, call.object_id, "- needs `modal run --detach`; then fetch the result with:")
     print(f"  modal volume get chess-ashlm {label}.json data/runs/")

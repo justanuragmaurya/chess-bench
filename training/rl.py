@@ -84,6 +84,15 @@ def evaluate(gpt, table, end, device):
     return dict(skill=100 * (1 - lost / random), legal=legal / n, blunders=big / n, each=each)
 
 
+def judge(gpt, data, end, device):
+    """Validation skill as the benchmark mixes it: a quarter tactics (if there is a tactical set), the rest ordinary."""
+    r = evaluate(gpt, Table(data, "val"), end, device)
+    if "tac_x" in data:
+        t = evaluate(gpt, Table(data, "tac"), end, device)
+        r.update(general=r["skill"], tactics=t["skill"], skill=0.75 * r["skill"] + 0.25 * t["skill"], each_tactics=t["each"])
+    return r
+
+
 def pushes(table, idx, answers, penalty, bonus=None):
     """Training rows: each different sampled answer once, with its total push. Also the average reward and legal rate.
     bonus: extra reward per answer, not counted in the reported reward."""
@@ -106,7 +115,7 @@ def pushes(table, idx, answers, penalty, bonus=None):
 def rl(model, data, end, device, steps, positions=256, samples=8, lr_frac=0.02, penalty=-0.5, variety=0.0, warmup=10, eval_every=100,
        max_minutes=10.0, micro=256, net=None, seed=0, drop=10.0, on_best=lambda m: None, log=print):
     """Changes the model in place and leaves the best version in it. Returns the history (validation and training rows)."""
-    train, val = Table(data, "train"), Table(data, "val")
+    train = Table(data, "train")
     model.requires_grad_(False)
     model.blocks.requires_grad_(True)
     opt = build_optimizer(model, matrix_lr=0.02 * lr_frac, weight_decay=0.0)
@@ -116,8 +125,8 @@ def rl(model, data, end, device, steps, positions=256, samples=8, lr_frac=0.02, 
     order, history, t0 = batches(len(train.x), positions, seed), [], time.time()
 
     def check(step):
-        history.append(dict(step=step, minutes=round((time.time() - t0) / 60, 2), **evaluate(model, val, end, device)))
-        log(json.dumps({k: v for k, v in history[-1].items() if k != "each"}))     # each: win probability lost per position
+        history.append(dict(step=step, minutes=round((time.time() - t0) / 60, 2), **judge(model, data, end, device)))
+        log(json.dumps({k: v for k, v in history[-1].items() if not k.startswith("each")}))     # each: win probability lost per position
         return history[-1]["skill"]
 
     best, best_step = check(0), 0
