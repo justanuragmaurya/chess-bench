@@ -110,7 +110,7 @@ def _train(gpu, fmt, label, save, resume=False, start=None, **kw):
     return result
 
 
-@app.function(gpu="H100", timeout=60 * 60, **common)
+@app.function(gpu="H100", timeout=14 * 60, **common)      # raise for longer runs: this is the spending limit
 def rl_h100(start, runs, label, save, compare=()):
     """RL from a saved model, one run after another in the same job (each starts from the saved model again)."""
     import numpy as np, torch

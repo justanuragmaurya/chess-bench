@@ -22,6 +22,7 @@ The result is a chess-only model, separate from the ashLM chat model.
 | ashLM after 1M positions (step 3) | 20 (22 on the full 200; 92% legal there) |
 | ashLM after 5M positions (step 4) | 62 (55 on the full 200; 98% legal there) |
 | **ashLM after RL (step 5)** | **62 on the full 200, 100% legal there** |
+| **ashLM after tactics + RL (step 7, published)** | **68 on the full 200, 100% legal there** |
 | Beat random moves | above ~10: **done**, clear on the full 200 |
 | Claude Opus 5.6 | 82 (87 on the full 200) |
 | GPT-6.3 Astra | 91 (87 on the full 200) |
@@ -107,6 +108,27 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
    Every draw is by repetition, and players see only the current position, so neither side can avoid one: in 6 of
    the 10 harness draws with stockfish:elo1320 ashLM was losing badly, and it let 2 won games against random moves slip.
    4 games per frontier model is far too few to rank anyone; the 200 positions are the fair comparison.
+7. **Tactics, then RL again: done** (29 Dec 2026, one H100, $9.20 of a $9.50 limit). Published as
+   [justanurag/ashLM-chess](https://huggingface.co/justanurag/ashLM-chess).
+   Started from the step 4 model, not the step 5 one: 4.4M positions (2.2M Lichess puzzles, 1.13M new ordinary, 1.07M seen before),
+   then 1,350 RL steps on a mix of ordinary and tactical positions (best at step 1,100).
+   The best model is chosen by 0.75 x ordinary + 0.25 x tactical validation skill, decided before the run.
+
+   | Model | Ordinary (2,950) | Tactical (1,992) | Combined | Skill, full 200 | Legal, validation |
+   |---|---|---|---|---|---|
+   | Step 5 (RL) | 62.8 | 38.5 | 56.7 | 62 (55 to 69) | 97.5% |
+   | Tactics, supervised | 60.5 | 69.8 | 62.9 | 66 (58 to 74) | 97.5% |
+   | **Tactics + RL: `ashlm-tactics-rl`** | **65.5** | **69.5** | **66.5** | **68 (60 to 75)** | **98.2%** |
+
+   *Clearly better than step 5 on validation:* ordinary +2.7 (+0.4 to +5.0), tactical +31 (+28 to +34); slightly flattered,
+   because validation also picked the step. On the benchmark +5.8 (-3 to +15): same direction, too few positions to prove alone.
+   There tactics rose 45 to 66, but middlegames fell 76 to 58 (-18, range -37 to -1). Ordinary validation does not show
+   a loss, so this may be the luck of 50 positions, but it is not ruled out.
+   Supervised puzzles alone cost ordinary skill; RL won it back (+5.0) and kept the tactics (-0.3, no real change).
+   A second RL round (540 steps, $0.92) never beat its starting point: 64.7 to 66.1, against 66.5. RL has flattened here.
+   **Still not a match:** GPT-6.3 Astra is ahead by 19.5 (11 to 28) and Claude Opus 5.6 by 19.1 (11 to 27); it was 25.
+   stockfish:elo1320 is ahead by 11 (1 to 20). Weakest on rules: 88% legal when in check, 99% otherwise.
+   Full games were not replayed with this model.
 
 ## Settled defaults
 - **Model:** ashLM-base: 918M working parameters (1.68B with embedding tables), 2,048-token context. The final chat/RL
@@ -140,7 +162,7 @@ Prices from modal.com/pricing, 28 Dec 2026. "All-in" adds 4 CPU cores and 16 GiB
 - **Measured:** one H100 trains 980 positions/s, so 1M costs about $1.30 plus $0.20 of startup; 5M about $6.50 and
   90 minutes. A100 40 GB and L40S ran out of memory at 512 positions per pass and were not retested: they cost about
   half as much per hour but have about a third of the computing power.
-- Spent: about $16 (step 3 $3.60, step 4 $7.30, step 5 $5.10; estimated from run times, not Modal's bill).
+- Spent: about $25: $16 for steps 3 to 5 (estimated from run times) and $9.20 for step 7 (Modal's bill).
 - Saving progress takes about 96 s each time (12 GB), so save every 1,000 steps or less often.
 - Modal credit on 29 Dec 2026: $27.48.
 - Baseline and data preparation run on the Mac for free.

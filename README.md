@@ -93,6 +93,29 @@ uv run --with modal modal run --detach modal_app.py::rl --label ashlm-rl --save 
 `--runs` takes a list, so several short tests can share one job. Only runs with `--save` answer the benchmark; choose settings
 on validation. Then fetch the JSON and grade it as above.
 
+## Tactics
+The published model, [justanurag/ashLM-chess](https://huggingface.co/justanurag/ashLM-chess), adds puzzles and a second RL run
+to the 5M model. Get part of the [Lichess puzzles](https://database.lichess.org/#puzzles) as `data/raw/lichess_db_puzzle.part.zst`.
+```bash
+uv run python -m training.puzzles data/raw/lichess_db_puzzle.part.zst
+PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python -m training.mix <folder with tokenizer.tiktoken> 2200000 2200000
+uv run --with modal modal run modal_app.py::upload --fmt tactics
+uv run --with modal modal run --detach modal_app.py::train --fmt tactics --start ashlm-5m-fen --positions 4400000 --lr-frac 0.5 --decay 0.8 --eval-every 1000 --save-every 3000 --max-minutes 80 --save --label ashlm-tactics
+```
+Then score `tac_train` and `tac_val` with `training.score`, rebuild and upload `rl.npz` as above, raise `timeout` on `rl_h100`
+(about 30 minutes for this run), and start RL from the new model:
+```bash
+uv run --with modal modal run --detach modal_app.py::rl --label ashlm-tactics-rl --start ashlm-tactics --compare ashlm-rl --save --runs '[{"steps":1350,"lr_frac":0.06,"penalty":-0.5,"variety":0.02,"eval_every":100,"max_minutes":31.5}]'
+```
+
+## Publish
+```bash
+PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python tools/export_hf.py data/models/ashlm-tactics-rl.pt <release folder of ashLM-base> tools/model_card.md data/hf_export
+cp tools/chess_move.py data/hf_export/
+hf upload justanurag/ashLM-chess data/hf_export .
+```
+`tools/chess_move.py` is the small script people use to ask the model for a move.
+
 ## Full games
 ```bash
 PYTHONPATH=.:$ASHLM_REPO:<this project's site-packages> $ASHLM_REPO/.venv/bin/python tools/chess_server.py <release folder of ashLM-base> <weights .pt>
