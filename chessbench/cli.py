@@ -114,7 +114,7 @@ def play_game(player, opp, white, max_plies):
             return None, "discarded (tool use)", b
         mv = parse_move(a["text"])
         if mv not in {m.uci() for m in b.legal_moves}:
-            return 0.0, f"illegal move {mv} at move {b.fullmove_number}", b
+            return (0.0 if mine else 1.0), f"illegal move {mv} by {'the model' if mine else 'the opponent'} at move {b.fullmove_number}", b
         b.push_uci(mv)
     out = b.outcome(claim_draw=True)
     if out:

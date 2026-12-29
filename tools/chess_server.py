@@ -49,5 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+HTTPServer.request_queue_size = 64      # many games can wait their turn
+server = HTTPServer(("127.0.0.1", port), Handler)      # fails here if an older server still has the port
 print(f"ready: {weights} on {device}, port {port}", flush=True)
-HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+server.serve_forever()

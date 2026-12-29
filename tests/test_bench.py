@@ -66,3 +66,16 @@ def test_claude_log():
     for bad in (json.dumps({**d, "is_error": True}), json.dumps({**d, "modelUsage": {"other": {}}}), "limit reached"):
         with pytest.raises(InfraError):
             parse_claude(bad, "", "claude-opus-5-6")
+
+
+def test_illegal_move_loses_for_whoever_plays_it():
+    from chessbench.cli import play_game
+
+    class Fixed:
+        def __init__(self, move):
+            self.move = move
+
+        def ask(self, prompt, fen=None):
+            return dict(text="MOVE: " + self.move, status="ok")
+    assert play_game(Fixed("e2e5"), Fixed("e7e5"), True, 10)[0] == 0.0
+    assert play_game(Fixed("e7e5"), Fixed("e2e5"), False, 10)[0] == 1.0

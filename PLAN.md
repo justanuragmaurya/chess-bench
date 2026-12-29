@@ -9,7 +9,7 @@ The result is a chess-only model, separate from the ashLM chat model.
 - One skill: pick a good move in any position. Mixed openings, middlegames, tactics and endgames, not only puzzles.
 - Output is the move only, no reasoning.
 - No legal-move list and no forced legality in training. Forced legality (the harness) is on only when people play it.
-- The headline score is without the harness. A with-harness score is reported separately (not built yet).
+- The headline score is without the harness. A with-harness score is reported separately (full games only: `local:legal` in `tools/chess_server.py`).
 - RL reward: legal moves 0 to 1 by quality; illegal moves negative (see defaults).
 - The benchmark positions stay private for now (`data/` is not in git). They will be released later as a separate chess benchmark.
 
@@ -20,10 +20,11 @@ The result is a chess-only model, separate from the ashLM chat model.
 | ashLM-base, four solved examples in the prompt | -76 (10% legal, by luck) |
 | Untrained Qwen3-0.6B, direct answer | -85 (0% legal) |
 | ashLM after 1M positions (step 3) | 20 (22 on the full 200; 92% legal there) |
-| **ashLM after 5M positions (step 4)** | **62 (55 on the full 200; 98% legal there)** |
+| ashLM after 5M positions (step 4) | 62 (55 on the full 200; 98% legal there) |
+| **ashLM after RL (step 5)** | **62 on the full 200, 100% legal there** |
 | Beat random moves | above ~10: **done**, clear on the full 200 |
-| Claude Opus 5.6 | 82 |
-| GPT-6.3 Astra | 91 |
+| Claude Opus 5.6 | 82 (87 on the full 200) |
+| GPT-6.3 Astra | 91 (87 on the full 200) |
 
 Confirm any claimed match on the full 200 positions, with the frontier models run on the same 200.
 
@@ -64,11 +65,48 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
    Still below stockfish:elo1320 (78 on the same 200, a clear difference). On the 40 mini positions GPT-6.3
    Astra is ahead by 29 (+8 to +46), a clear gap, and Claude by 20 (-2 to +40): too few positions to call, but not a match.
    *The 90% legal target is met; the score has not flattened,* so more supervised data would probably still help.
-5. **RL (GRPO).** Start from step 4. Track legal-move rate and legal-move quality separately.
-   Keep the step 4 model as the comparison, so RL's contribution is measured.
-   ashLM's math RL collapsed twice (about steps 75 and 197): keep its fixes, i.e. embeddings frozen, low learning rate,
-   save the best checkpoint, stop automatically if reward halves.
-6. **Final test.** Full 200 positions, then full games.
+5. **RL (GRPO): done** (29 Dec 2026, one H100, about $5.10: $1.90 of tests, $3.17 for the main run).
+   The model tries 8 moves per position; each is pushed up or down by its Stockfish score against the model's own average.
+   Main run: 1,900 steps of 256 positions, from 234,700 positions the model had not seen; best model at step 1,500.
+
+   | Model | Validation skill (2,950) | Skill, full 200 | Legal, full 200 | 20+ point mistakes, full 200 |
+   |---|---|---|---|---|
+   | Step 4 | 57.9 | 55 (47 to 64) | 98% | 51 |
+   | **After RL** | **62.8** | **62 (55 to 69)** | **100%** | **44** |
+
+   *RL helped:* +4.9 on validation (+2.4 to +7.3), a clear gain, though slightly flattered because validation also picked
+   the best step. On the benchmark +6.5 (-1 to +14): same direction, too few positions to prove alone.
+   It picks Stockfish's exact move less often (30.6%, was 33.0%): it learned to avoid bad moves, not to copy the best one.
+   Legal moves on validation barely changed (97.5%, was 97.1%), so it still breaks the rules about once in 40 moves.
+   Test results (120 steps, validation skill from 57.9): learning rate 0.02 / 0.06 / 0.2 gave 59.0 / 59.8 / 58.4;
+   penalty -0.25 / -0.5 / -1 gave 59.0 / 60.2 / 60.2; variety bonus 60.2, no difference. No collapse.
+6. **Final test: done** (29 Dec 2026). All on the same 200 positions, medium effort:
+
+   | Model | Skill | Opening | Middlegame | Tactical | Endgame |
+   |---|---|---|---|---|---|
+   | GPT-6.3 Astra | 87 (81 to 92) | 85 | 69 | 97 | 86 |
+   | Claude Opus 5.6 | 87 (81 to 92) | 91 | 70 | 91 | 91 |
+   | stockfish:elo1320 | 78 (73 to 83) | 81 | 79 | 73 | 88 |
+   | **ashLM after RL** | **62 (55 to 69)** | 79 | 76 | 45 | 74 |
+
+   **The goal is not met:** both frontier models are ahead by 25 (about +15 to +35). In middlegames ashLM is level with them
+   (+6 to +7, too close to call); the gap is mostly tactics (about 50 points), where they can calculate and ashLM cannot.
+
+   Full games from the starting position, after RL ("legal only" = the harness; otherwise an illegal move loses):
+
+   | Opponent | Mode | Games | Won | Drawn | Lost |
+   |---|---|---|---|---|---|
+   | random moves | own answer | 10 | 6 | 4 | 0 |
+   | stockfish:elo1320 | own answer | 10 | 0 | 3 | 7 (1 by illegal move) |
+   | stockfish:elo1320 | legal only | 20 | 1 | 10 | 9 |
+   | GPT-6.3 Astra | legal only | 4 | 0 | 0 | 4 |
+   | Claude Opus 5.6 | legal only | 4 | 3 | 0 | 1 |
+
+   *Read these with care.* All 3 wins over Claude are illegal moves by Claude (2 of them the same game move for move) in
+   positions that were level (49%) or that Claude was winning (90%); the one game played out was lost by checkmate.
+   Every draw is by repetition, and players see only the current position, so neither side can avoid one: in 6 of
+   the 10 harness draws with stockfish:elo1320 ashLM was losing badly, and it let 2 won games against random moves slip.
+   4 games per frontier model is far too few to rank anyone; the 200 positions are the fair comparison.
 
 ## Settled defaults
 - **Model:** ashLM-base: 918M working parameters (1.68B with embedding tables), 2,048-token context. The final chat/RL
@@ -77,7 +115,7 @@ Confirm any claimed match on the full 200 positions, with the frontier models ru
   plain FEN averages 47 but is cut unevenly.
 - **Board format:** plain FEN, chosen in step 3 over one symbol per square.
   Frontier models keep their current prompt, and results say so.
-- **Illegal-move penalty:** start at -0.5, then try -0.25 and -1 in short runs at the RL stage.
+- **Illegal-move penalty:** -0.5, confirmed in step 5 (-0.25 was worse, -1 no better).
 
 ## Compute: Modal, $25 total cap
 Prices from modal.com/pricing, 28 Dec 2026. "All-in" adds 4 CPU cores and 16 GiB memory.
@@ -102,9 +140,9 @@ Prices from modal.com/pricing, 28 Dec 2026. "All-in" adds 4 CPU cores and 16 GiB
 - **Measured:** one H100 trains 980 positions/s, so 1M costs about $1.30 plus $0.20 of startup; 5M about $6.50 and
   90 minutes. A100 40 GB and L40S ran out of memory at 512 positions per pass and were not retested: they cost about
   half as much per hour but have about a third of the computing power.
-- Spent so far: about $11 (step 3 $3.60, step 4 $7.30; estimated from run times, not Modal's bill).
+- Spent: about $16 (step 3 $3.60, step 4 $7.30, step 5 $5.10; estimated from run times, not Modal's bill).
 - Saving progress takes about 96 s each time (12 GB), so save every 1,000 steps or less often.
-- Expected total with RL: about $17-20. Modal credit on 29 Dec 2026: $27.48.
+- Modal credit on 29 Dec 2026: $27.48.
 - Baseline and data preparation run on the Mac for free.
 - Modal can interrupt GPU jobs, and one call runs at most 24 hours: save checkpoints often and resume from them.
 - Do not pin a region (1.15-1.75x price). Give every job a time limit so a stuck run cannot spend the budget.

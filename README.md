@@ -81,3 +81,21 @@ uv run --with modal modal run --detach modal_app.py::train --fmt fen --positions
 ```
 Tests for the trainer need ashLM's Python:
 `PYTHONPATH=.:$ASHLM_REPO ASHLM_TOKENIZER=<tokenizer folder> $ASHLM_REPO/.venv/bin/python -m pytest tests/test_train.py`
+
+## RL
+```bash
+uv run python -m training.score train 300000      # Stockfish scores for every legal move, about 115 positions/s
+uv run python -m training.score val 3000
+PYTHONPATH=.:$ASHLM_REPO $ASHLM_REPO/.venv/bin/python -m training.encode_rl <folder with tokenizer.tiktoken>
+uv run --with modal modal run modal_app.py::upload --fmt rl
+uv run --with modal modal run --detach modal_app.py::rl --label ashlm-rl --save --runs '[{"steps":1900,"lr_frac":0.06,"penalty":-0.5,"variety":0.02,"eval_every":100,"max_minutes":46}]'
+```
+`--runs` takes a list, so several short tests can share one job. Only runs with `--save` answer the benchmark; choose settings
+on validation. Then fetch the JSON and grade it as above.
+
+## Full games
+```bash
+PYTHONPATH=.:$ASHLM_REPO:<this project's site-packages> $ASHLM_REPO/.venv/bin/python tools/chess_server.py <release folder of ashLM-base> <weights .pt>
+CHESSBENCH_BASE_URL=http://127.0.0.1:8124/v1 uv run python -m chessbench play --model local:legal --label ashlm-rl-legal --opponent stockfish:elo1320 --games 20
+```
+`local:strict` plays the model's own answer, and an illegal move loses. `local:legal` allows only legal moves.
